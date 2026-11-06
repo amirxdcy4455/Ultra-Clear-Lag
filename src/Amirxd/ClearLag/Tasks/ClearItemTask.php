@@ -4,49 +4,55 @@ declare(strict_types=1);
 
 namespace Amirxd\ClearLag\Tasks;
 
-use pocketmine\scheduler\Task;
-use pocketmine\Server;
 use Amirxd\ClearLag\Manage\ClearManager;
 use Amirxd\ClearLag\UltraClearLag;
+use pocketmine\scheduler\Task;
 
 class ClearItemTask extends Task {
 
+    private UltraClearLag $plugin;
     private ClearManager $clearManager;
     private int $secondsLeft;
+    private int $warningTime;
 
-    public function __construct(ClearManager $clearManager) {
+    public function __construct(UltraClearLag $plugin, ClearManager $clearManager) {
+        $this->plugin = $plugin;
         $this->clearManager = $clearManager;
-        $this->secondsLeft = UltraClearLag::getInstance()->getSettingManager()->getClearItemsTimer() ?? 300;
+        $this->secondsLeft = $plugin->getSettingManager()->getClearItemsTimer();
+        $this->warningTime = $plugin->getSettingManager()->getWarningTime();
     }
 
     public function onRun(): void {
-        $plugin = UltraClearLag::getInstance();
-        $warningTime = $plugin->getSettingManager()->getWarningTime() ?? 30;
-        $clearInterval = $plugin->getSettingManager()->getClearItemsTimer() ?? 300;
-        
-        
-        if ($this->secondsLeft === $warningTime) {
-            $this->broadcastWarning($warningTime);
+        // This task is scheduled every 20 ticks, so one invocation equals one second.
+        $this->secondsLeft = max(0, $this->secondsLeft - 1);
+
+        if ($this->warningTime > 0 && $this->secondsLeft === $this->warningTime) {
+            $this->broadcastWarning($this->warningTime);
         }
-        
-        
-        if ($this->secondsLeft <= 0) {
-            $result = $this->clearManager->DoClear();
-            $this->broadcastCleared($result['items'], $result['entities']);
-            $this->secondsLeft = $clearInterval;
+
+        if ($this->secondsLeft > 0) {
+            return;
         }
-        
-        $this->secondsLeft--;
+
+        $result = $this->clearManager->DoClear();
+        $this->broadcastCleared($result["items"], $result["entities"]);
+
+        // Read the latest setting so runtime config edits take effect next cycle.
+        $this->secondsLeft = $this->plugin->getSettingManager()->getClearItemsTimer();
+        $this->warningTime = $this->plugin->getSettingManager()->getWarningTime();
     }
-    
+
     private function broadcastWarning(int $time): void {
-        $message = "§c[§6ClearLag§c] §fClearing items in §e{$time}§f seconds!";
-        Server::getInstance()->broadcastMessage($message);
+        $message = "§c[§6ClearLag§c] §fClearing configured entities in §e{$time}§f seconds!";
+        $this->plugin->getServer()->broadcastMessage($message);
     }
-    
+
     private function broadcastCleared(int $items, int $entities): void {
         $total = $items + $entities;
-        $message = "§a[§6ClearLag§a] §fCleared §e{$items} §fitems and §e{$entities} §fentities (§e{$total} §ftotal)!";
-        Server::getInstance()->broadcastMessage($message);
+
+        $message = "§a[§6ClearLag§a] §fCleared §e{$items} §fitems and "
+            . "§e{$entities} §fentities (§e{$total} §ftotal)!";
+
+        $this->plugin->getServer()->broadcastMessage($message);
     }
 }

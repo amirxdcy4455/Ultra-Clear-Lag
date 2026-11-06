@@ -1,12 +1,20 @@
 # UltraClearLag Settings
 
-clear-item-timer: 300 #s
-warning-time: 30 #s
+# Time between automatic clear cycles, in seconds.
+# Minimum: 1, Maximum: 86400.
+clear-item-timer: 300
 
+# Broadcast a warning this many seconds before clearing.
+# Set to 0 to disable the warning. Values are clamped below the clear interval.
+warning-time: 30
 
+# Supported values:
+# item, arrow, snowball, egg, ender_pearl, xp_orb
+# Only the exact configured entity types are removed.
 clearable-entities:
   - "item"
 
-
+# Worlds listed here are fully protected from automatic and manual clearing.
+# Use the world's folder name, not its display name.
 exempt-worlds:
   - "spawn"
